@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.agroalerta.data.local.SessionManager
 import com.example.agroalerta.ui.theme.AgroBackground
 import com.example.agroalerta.ui.theme.AgroGreenPrimary
 import com.example.agroalerta.ui.theme.AgroStatusOk
@@ -39,16 +40,18 @@ import com.example.agroalerta.ui.viewmodel.AgroViewModel
 @Composable
 fun SettingsScreen(
     usuarioNombre: String = "Administrador General",
-    usuarioRol: String = "Usuario Administrador",
+    usuarioRol: String = "Supervisor",
     onLogoutClick: () -> Unit = {},
     viewModel: AgroViewModel = viewModel()
 ) {
     val context = LocalContext.current
-    val esTecnico = usuarioRol == "Técnico en Mantenimiento"
+    val esSupervisor = usuarioRol.equals("Supervisor", ignoreCase = true)
 
     var cuartelObjetivo by remember { mutableStateOf("Cuartel 1") }
     var expandedCuartelMenu by remember { mutableStateOf(false) }
-    var pushNotificationsEnabled by remember { mutableStateOf(true) }
+    var pushNotificationsEnabled by remember {
+        mutableStateOf(SessionManager.obtenerNotificacionesPush(context))
+    }
 
     val listaCuarteles = listOf("Cuartel 1", "Cuartel 2", "Cuartel 3", "Cuartel 4")
 
@@ -108,9 +111,8 @@ fun SettingsScreen(
                 }
             }
 
-            // OPCIONES SOLO PARA ADMINISTRADOR / OPERADOR
-            if (!esTecnico) {
-                // 2. Simulador de Telemetría
+            // 2. Simulador de Riesgos (SOLO PARA SUPERVISOR)
+            if (esSupervisor) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
@@ -256,94 +258,97 @@ fun SettingsScreen(
                         }
                     }
                 }
+            }
 
-                // 3. Notificaciones
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            // 3. Notificaciones (Visible para TODOS)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Notifications,
+                            contentDescription = null,
+                            tint = AgroGreenPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Notificaciones",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AgroGreenPrimary
+                        )
+                    }
+
+                    HorizontalDivider(color = Color(0xFFEEEEEE))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.Notifications,
-                                contentDescription = null,
-                                tint = AgroGreenPrimary,
-                                modifier = Modifier.size(20.dp)
+                        Text("Alertas Críticas (Push)", fontSize = 13.sp, color = AgroTextDark)
+                        Switch(
+                            checked = pushNotificationsEnabled,
+                            onCheckedChange = { activado ->
+                                pushNotificationsEnabled = activado
+                                SessionManager.guardarNotificacionesPush(context, activado)
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = AgroGreenPrimary
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Notificaciones",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = AgroGreenPrimary
-                            )
-                        }
-
-                        HorizontalDivider(color = Color(0xFFEEEEEE))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Alertas Críticas (Push)", fontSize = 13.sp, color = AgroTextDark)
-                            Switch(
-                                checked = pushNotificationsEnabled,
-                                onCheckedChange = { pushNotificationsEnabled = it },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = AgroGreenPrimary
-                                )
-                            )
-                        }
+                        )
                     }
                 }
+            }
 
-                // 4. Sincronización
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            // 4. Sincronización (Visible para TODOS)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = null,
+                            tint = AgroGreenPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Sincronización",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AgroGreenPrimary
+                        )
+                    }
+
+                    HorizontalDivider(color = Color(0xFFEEEEEE))
+
+                    Button(
+                        onClick = {
+                            viewModel.refrescarTelemetria()
+                            Toast.makeText(context, "Sincronización completada", Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = AgroGreenPrimary)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.Refresh,
-                                contentDescription = null,
-                                tint = AgroGreenPrimary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Sincronización",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = AgroGreenPrimary
-                            )
-                        }
-
-                        HorizontalDivider(color = Color(0xFFEEEEEE))
-
-                        Button(
-                            onClick = {
-                                viewModel.refrescarTelemetria()
-                                Toast.makeText(context, "Sincronización completada", Toast.LENGTH_SHORT).show()
-                            },
-                            modifier = Modifier.fillMaxWidth().height(44.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = AgroGreenPrimary)
-                        ) {
-                            Text("Sincronizar datos", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        }
+                        Text("Sincronizar datos", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }

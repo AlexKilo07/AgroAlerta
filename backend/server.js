@@ -10,7 +10,7 @@ app.use(express.json());
 const pool = mysql.createPool({
     host: 'localhost',
     user: 'root',
-    password: 'root', // <-- Pon aquí tu clave de MySQL Workbench si usas una
+    password: 'alexkilo1711', // <-- Pon aquí tu clave de MySQL Workbench si usas una
     database: 'agroalerta_db',
     waitForConnections: true,
     connectionLimit: 10

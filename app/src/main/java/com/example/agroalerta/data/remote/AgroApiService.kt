@@ -52,8 +52,8 @@ interface AgroApiService {
 }
 
 object RetrofitClient {
-    // 10.0.2.2 apunta al localhost de tu PC desde el Emulador Android
-    private const val BASE_URL = "http://192.168.1.38:3000/api/"
+    // Conexión vía túnel USB (adb reverse tcp:3000 tcp:3000) hacia el backend local en puerto 3000
+    private const val BASE_URL = "http://localhost:3000/api/"
 
     val apiService: AgroApiService by lazy {
         Retrofit.Builder()
