@@ -17,13 +17,12 @@ import java.util.Locale
 
 class AgroViewModel : ViewModel() {
 
-    val telemetriaMap: StateFlow<Map<String, TelemetriaCuartel>> = AgroRepository.telemetriaMap
-    val actuadoresMap: StateFlow<Map<String, ActuadorState>> = AgroRepository.actuadoresMap
+    val telemetriaMap = AgroRepository.telemetriaMap
+    val actuadoresMap = AgroRepository.actuadoresMap
     val visitasGps: StateFlow<List<VisitaGps>> = AgroRepository.visitasGps
     val isOffline: StateFlow<Boolean> = AgroRepository.isOffline
     val historialAlertas: StateFlow<List<AlertaItem>> = AgroRepository.historialAlertas
 
-    // Alertas Activas: conserva el título de la alerta aun cuando el estado se normalice a Estado OK
     val alertasActivas: StateFlow<List<AlertaItem>> = telemetriaMap.map { mapa ->
         val formatoHora = SimpleDateFormat("HH:mm", Locale.getDefault())
         val horaActual = formatoHora.format(Date())
@@ -55,44 +54,19 @@ class AgroViewModel : ViewModel() {
 
     fun marcarAlertaComoVista(alerta: AlertaItem) {
         val formatoHora = SimpleDateFormat("HH:mm - dd/MM", Locale.getDefault())
-        val fechaHoraActual = formatoHora.format(Date())
-
-        AgroRepository.marcarAlertaAtendida(alerta.cuartel, alerta.titulo, fechaHoraActual)
+        AgroRepository.marcarAlertaAtendida(alerta.cuartel, alerta.titulo, formatoHora.format(Date()))
     }
 
-    fun actualizarBomba(cuartelId: String) {
-        AgroRepository.toggleBomba(cuartelId)
+    fun cambiarEstadoSensor(cuartelId: String, campoSensor: String, nuevoEstado: String) {
+        AgroRepository.cambiarEstadoSensor(cuartelId, campoSensor, nuevoEstado)
     }
 
-    fun actualizarValvula(cuartelId: String) {
-        AgroRepository.toggleValvula(cuartelId)
-    }
-
-    fun actualizarAntiHeladas(cuartelId: String) {
-        AgroRepository.toggleAntiHeladas(cuartelId)
-    }
-
-    fun refrescarTelemetria() {
-        AgroRepository.sincronizarTelemetria()
-    }
-
-    fun simularHeladaCuartel(cuartelId: String) {
-        AgroRepository.simularHeladaCuartel(cuartelId)
-    }
-
-    fun simularBajaHumedadCuartel(cuartelId: String) {
-        AgroRepository.simularBajaHumedadCuartel(cuartelId)
-    }
-
-    fun simularBajoEstanqueCuartel(cuartelId: String) {
-        AgroRepository.simularBajoEstanqueCuartel(cuartelId)
-    }
-
-    fun restablecerCuartel(cuartelId: String) {
-        AgroRepository.restablecerCuartel(cuartelId)
-    }
-
-    fun restaurarEstadoNormal() {
-        AgroRepository.restaurarAlertas()
-    }
+    fun actualizarBomba(cuartelId: String) = AgroRepository.toggleBomba(cuartelId)
+    fun actualizarValvula(cuartelId: String) = AgroRepository.toggleValvula(cuartelId)
+    fun actualizarAntiHeladas(cuartelId: String) = AgroRepository.toggleAntiHeladas(cuartelId)
+    fun refrescarTelemetria() = AgroRepository.sincronizarTodoDesdeMySQL()
+    fun simularHeladaCuartel(cuartelId: String) = AgroRepository.simularHeladaCuartel(cuartelId)
+    fun simularBajaHumedadCuartel(cuartelId: String) = AgroRepository.simularBajaHumedadCuartel(cuartelId)
+    fun simularBajoEstanqueCuartel(cuartelId: String) = AgroRepository.simularBajoEstanqueCuartel(cuartelId)
+    fun restablecerCuartel(cuartelId: String) = AgroRepository.restablecerCuartel(cuartelId)
 }

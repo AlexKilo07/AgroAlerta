@@ -1,8 +1,5 @@
 package com.example.agroalerta.ui.screens
 
-import android.content.Context
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -11,18 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Power
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Thermostat
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.filled.WaterDrop
-import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -30,26 +16,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.agroalerta.data.repository.AgroRepository
 import com.example.agroalerta.ui.theme.*
 import java.util.Locale
-
-fun isNetworkAvailable(context: Context): Boolean {
-    val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-        ?: return false
-    val network = connectivityManager.activeNetwork ?: return false
-    val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
-    return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
-            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
-            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
-}
 
 fun extraerNumero(texto: String): Double {
     return texto.replace(Regex("[^0-9.]"), "").toDoubleOrNull() ?: 0.0
@@ -59,7 +31,7 @@ fun extraerNumero(texto: String): Double {
 fun HomeScreen(
     modifier: Modifier = Modifier,
     selectedTab: Int = 0,
-    usuarioRol: String = "Usuario Administrador",
+    usuarioRol: String = "Supervisor",
     onCuartelSelected: (String) -> Unit = {},
     onNavigateToInicio: () -> Unit = {},
     onNavigateToAlertas: () -> Unit = {},
@@ -72,8 +44,6 @@ fun HomeScreen(
         )
     }
 ) {
-    val esTecnico = usuarioRol == "Técnico en Mantenimiento"
-
     Scaffold(
         modifier = modifier,
         bottomBar = {
@@ -81,25 +51,18 @@ fun HomeScreen(
                 containerColor = AgroGreenLight,
                 tonalElevation = 8.dp
             ) {
-                // Pestaña Inicio (Para todos los usuarios)
                 NavigationBarItem(
                     selected = selectedTab == 0,
                     onClick = { onNavigateToInicio() },
                     icon = { Icon(Icons.Default.Home, contentDescription = "Inicio") },
                     label = { Text("Inicio") }
                 )
-
-                // Pestaña Alertas (Oculta para Técnico en Mantenimiento)
-                if (!esTecnico) {
-                    NavigationBarItem(
-                        selected = selectedTab == 1,
-                        onClick = { onNavigateToAlertas() },
-                        icon = { Icon(Icons.Default.Notifications, contentDescription = "Alertas") },
-                        label = { Text("Alertas") }
-                    )
-                }
-
-                // Pestaña Ajustes (Para todos los usuarios)
+                NavigationBarItem(
+                    selected = selectedTab == 1,
+                    onClick = { onNavigateToAlertas() },
+                    icon = { Icon(Icons.Default.Notifications, contentDescription = "Alertas") },
+                    label = { Text("Alertas") }
+                )
                 NavigationBarItem(
                     selected = selectedTab == 2,
                     onClick = { onNavigateToAjustes() },
@@ -116,30 +79,16 @@ fun HomeScreen(
 @Composable
 fun HomeContent(
     paddingValues: PaddingValues,
-    usuarioRol: String = "Usuario Administrador",
+    usuarioRol: String = "Supervisor",
     onCuartelSelected: (String) -> Unit
 ) {
-    val esTecnico = usuarioRol == "Técnico en Mantenimiento"
+    val esTecnico = usuarioRol.equals("Técnico", ignoreCase = true)
+    val esGerente = usuarioRol.equals("Gerente", ignoreCase = true)
+
     val telemetriaMap by AgroRepository.telemetriaMap.collectAsState()
     val actuadoresMap by AgroRepository.actuadoresMap.collectAsState()
     val visitasGps by AgroRepository.visitasGps.collectAsState()
-
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-
-    var isOffline by remember { mutableStateOf(!isNetworkAvailable(context)) }
-
-    DisposableEffect(lifecycleOwner, context) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                isOffline = !isNetworkAvailable(context)
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
-    }
+    val isOffline by AgroRepository.isOffline.collectAsState()
 
     val totalCuarteles = 4
     val cuartelesEnRiesgo = telemetriaMap.values.filter {
@@ -160,18 +109,27 @@ fun HomeContent(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // Header con indicador MySQL
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "AgroAlerta",
-                style = MaterialTheme.typography.headlineLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = AgroGreenPrimary
+            Column {
+                Text(
+                    text = "AgroAlerta",
+                    style = MaterialTheme.typography.headlineLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        color = AgroGreenPrimary
+                    )
                 )
-            )
+                Text(
+                    text = "Vista: $usuarioRol",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AgroTextMuted
+                )
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
@@ -182,17 +140,18 @@ fun HomeContent(
                 Spacer(modifier = Modifier.width(6.dp))
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = if (isOffline) "Offline" else "En línea",
+                        text = if (isOffline) "Sin conexión" else "MySQL Activo",
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
                     )
                     Text(
-                        text = if (isOffline) "Modo Local (SQLite)" else "Sincronizado",
+                        text = if (isOffline) "Reintentando..." else "Sincronizado",
                         style = MaterialTheme.typography.labelSmall.copy(color = AgroTextMuted)
                     )
                 }
             }
         }
 
+        // Estado Global del Predio (Visible para todos)
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),
@@ -229,60 +188,58 @@ fun HomeContent(
             }
         }
 
-        Text(
-            text = "Seleccionar Cuartel",
-            style = MaterialTheme.typography.titleLarge.copy(
-                fontWeight = FontWeight.Bold,
-                color = AgroGreenPrimary
-            )
-        )
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Max),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            val c1 = telemetriaMap["Cuartel 1"]
-            CuartelCard(
-                title = "Cuartel 1",
-                status = c1?.estadoGlobal ?: "Estado OK",
-                modifier = Modifier.weight(1f),
-                onClick = { onCuartelSelected("Cuartel 1") }
+        // Selección de Cuarteles (Visible para Supervisor y Técnico; oculto para Gerente)
+        if (!esGerente) {
+            Text(
+                text = "Seleccionar Cuartel",
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontWeight = FontWeight.Bold,
+                    color = AgroGreenPrimary
+                )
             )
 
-            val c2 = telemetriaMap["Cuartel 2"]
-            CuartelCard(
-                title = "Cuartel 2",
-                status = c2?.estadoGlobal ?: "Estado OK",
-                modifier = Modifier.weight(1f),
-                onClick = { onCuartelSelected("Cuartel 2") }
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                val c1 = telemetriaMap["Cuartel 1"]
+                CuartelCard(
+                    title = "Cuartel 1",
+                    status = c1?.estadoGlobal ?: "Estado OK",
+                    modifier = Modifier.weight(1f),
+                    onClick = { onCuartelSelected("Cuartel 1") }
+                )
+                val c2 = telemetriaMap["Cuartel 2"]
+                CuartelCard(
+                    title = "Cuartel 2",
+                    status = c2?.estadoGlobal ?: "Estado OK",
+                    modifier = Modifier.weight(1f),
+                    onClick = { onCuartelSelected("Cuartel 2") }
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                val c3 = telemetriaMap["Cuartel 3"]
+                CuartelCard(
+                    title = "Cuartel 3",
+                    status = c3?.estadoGlobal ?: "Estado OK",
+                    modifier = Modifier.weight(1f),
+                    onClick = { onCuartelSelected("Cuartel 3") }
+                )
+                val c4 = telemetriaMap["Cuartel 4"]
+                CuartelCard(
+                    title = "Cuartel 4",
+                    status = c4?.estadoGlobal ?: "Estado OK",
+                    modifier = Modifier.weight(1f),
+                    onClick = { onCuartelSelected("Cuartel 4") }
+                )
+            }
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Max),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            val c3 = telemetriaMap["Cuartel 3"]
-            CuartelCard(
-                title = "Cuartel 3",
-                status = c3?.estadoGlobal ?: "Estado OK",
-                modifier = Modifier.weight(1f),
-                onClick = { onCuartelSelected("Cuartel 3") }
-            )
-
-            val c4 = telemetriaMap["Cuartel 4"]
-            CuartelCard(
-                title = "Cuartel 4",
-                status = c4?.estadoGlobal ?: "Estado OK",
-                modifier = Modifier.weight(1f),
-                onClick = { onCuartelSelected("Cuartel 4") }
-            )
-        }
-
+        // Resumen General del Predio y Centro de Control (Para Gerente y Supervisor)
         if (!esTecnico) {
             val cuartelesList = telemetriaMap.values.toList()
             val tempProm = if (cuartelesList.isNotEmpty()) String.format(Locale.US, "%.1f °C", cuartelesList.sumOf { extraerNumero(it.temperatura) } / cuartelesList.size) else "18.5 °C"
@@ -308,18 +265,12 @@ fun HomeContent(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         MetricItem(icon = Icons.Default.Thermostat, iconTint = Color(0xFFE57373), label = "Temp. Promedio", value = tempProm, modifier = Modifier.weight(1f))
                         MetricItem(icon = Icons.Default.WaterDrop, iconTint = Color(0xFF64B5F6), label = "Humedad Suelo", value = humProm, modifier = Modifier.weight(1f))
                     }
                     HorizontalDivider(color = Color(0xFFEEEEEE))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         MetricItem(icon = Icons.Default.Speed, iconTint = Color(0xFF81C784), label = "Caudal Riego", value = caudalProm, modifier = Modifier.weight(1f))
                         MetricItem(icon = Icons.Default.WbSunny, iconTint = Color(0xFFFFB74D), label = "Radiación Solar", value = radProm, modifier = Modifier.weight(1f))
                     }
@@ -344,18 +295,12 @@ fun HomeContent(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         MetricItem(icon = Icons.Default.Power, iconTint = Color(0xFF4CAF50), label = "Bombas Activas", value = "$bombasEncendidas / $totalCuarteles encendidas", modifier = Modifier.weight(1f))
                         MetricItem(icon = Icons.Default.Shield, iconTint = Color(0xFF2196F3), label = "Zonas Protegidas", value = "${totalCuarteles - cuartelesEnRiesgo} / $totalCuarteles en OK", modifier = Modifier.weight(1f))
                     }
                     HorizontalDivider(color = Color(0xFFEEEEEE))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         MetricItem(icon = Icons.Default.Warning, iconTint = Color(0xFFFF9800), label = "Alertas Activas", value = "$cuartelesEnRiesgo pendientes", modifier = Modifier.weight(1f))
                         MetricItem(icon = Icons.Default.LocationOn, iconTint = Color(0xFF9C27B0), label = "Último Registro GPS", value = ultimaVisita, modifier = Modifier.weight(1f))
                     }
@@ -366,23 +311,9 @@ fun HomeContent(
 }
 
 @Composable
-fun MetricItem(
-    icon: ImageVector,
-    iconTint: Color,
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = iconTint,
-            modifier = Modifier.size(28.dp)
-        )
+fun MetricItem(icon: ImageVector, iconTint: Color, label: String, value: String, modifier: Modifier = Modifier) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        Icon(imageVector = icon, contentDescription = label, tint = iconTint, modifier = Modifier.size(28.dp))
         Spacer(modifier = Modifier.width(8.dp))
         Column {
             Text(label, fontSize = 11.sp, color = AgroTextMuted)
@@ -392,31 +323,16 @@ fun MetricItem(
 }
 
 @Composable
-fun CuartelCard(
-    title: String,
-    status: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit = {}
-) {
+fun CuartelCard(title: String, status: String, modifier: Modifier = Modifier, onClick: () -> Unit = {}) {
     Card(
-        modifier = modifier
-            .fillMaxHeight()
-            .clickable { onClick() },
+        modifier = modifier.fillMaxHeight().clickable { onClick() },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
+        Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Column {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                )
+                Text(text = title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = status,

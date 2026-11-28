@@ -2,22 +2,16 @@ package com.example.agroalerta
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import com.example.agroalerta.data.local.AgroDatabaseHelper.SessionManager
+import com.example.agroalerta.data.local.SessionManager
 import com.example.agroalerta.data.repository.AgroRepository
-import com.example.agroalerta.ui.screens.ActuadoresScreen
-import com.example.agroalerta.ui.screens.AlertsScreen
-import com.example.agroalerta.ui.screens.CuartelDetailScreen
-import com.example.agroalerta.ui.screens.HomeContent
-import com.example.agroalerta.ui.screens.HomeScreen
-import com.example.agroalerta.ui.screens.LoginScreen
-import com.example.agroalerta.ui.screens.SettingsScreen
-import com.example.agroalerta.ui.screens.VisitasHistorialScreen
+import com.example.agroalerta.ui.screens.*
 import com.example.agroalerta.ui.theme.AgroAlertaTheme
 
 class MainActivity : ComponentActivity() {
@@ -39,23 +33,32 @@ class MainActivity : ComponentActivity() {
                 var usuarioActualNombre by remember {
                     mutableStateOf(
                         if (sesionActiva) SessionManager.obtenerUsuarioNombre(applicationContext)
-                        else "Administrador General"
+                        else "Andrea Soto"
                     )
                 }
                 var usuarioActualRol by remember {
                     mutableStateOf(
                         if (sesionActiva) SessionManager.obtenerUsuarioRol(applicationContext)
-                        else "Usuario Administrador"
+                        else "Supervisor"
                     )
+                }
+
+                // Navegación Segura: Intercepta el botón Atrás del teléfono para evitar volver al Login sin cerrar sesión
+                BackHandler(enabled = currentScreen != "login" && currentScreen != "home") {
+                    currentScreen = when (currentScreen) {
+                        "actuadores", "historial" -> "detail"
+                        else -> "home"
+                    }
                 }
 
                 when (currentScreen) {
                     "login" -> {
                         LoginScreen(
-                            onLoginSuccess = { nombre, rol ->
-                                SessionManager.guardarSesion(applicationContext, nombre, rol)
+                            onLoginSuccess = { nombre, rol, telefono ->
+                                SessionManager.guardarSesion(applicationContext, nombre, rol, telefono)
                                 usuarioActualNombre = nombre
                                 usuarioActualRol = rol
+                                AgroRepository.sincronizarTodoDesdeMySQL()
                                 currentScreen = "home"
                             }
                         )
@@ -80,13 +83,16 @@ class MainActivity : ComponentActivity() {
                                     paddingValues = paddingValues,
                                     usuarioRol = usuarioActualRol,
                                     onCuartelSelected = { name ->
-                                        selectedCuartel = name
-                                        currentScreen = "detail"
+                                        // Guardrail: el Gerente no accede al detalle operativo de sensores/actuadores
+                                        if (!usuarioActualRol.equals("Gerente", ignoreCase = true)) {
+                                            selectedCuartel = name
+                                            currentScreen = "detail"
+                                        }
                                     }
                                 )
 
                                 "alerts" -> Box(modifier = Modifier.padding(paddingValues)) {
-                                    AlertsScreen()
+                                    AlertsScreen(usuarioRol = usuarioActualRol)
                                 }
 
                                 "settings" -> Box(modifier = Modifier.padding(paddingValues)) {

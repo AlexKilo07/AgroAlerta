@@ -16,32 +16,26 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.agroalerta.ui.viewmodel.AgroViewModel
 import com.example.agroalerta.data.repository.ActuadorState
 import com.example.agroalerta.ui.theme.*
+import com.example.agroalerta.ui.viewmodel.AgroViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ActuadoresScreen(
     cuartelName: String = "Cuartel 1",
-    usuarioRol: String = "Usuario Administrador",
+    usuarioRol: String = "Supervisor",
     onBackClick: () -> Unit = {},
     viewModel: AgroViewModel = viewModel()
 ) {
-    val esTecnico = usuarioRol == "Técnico en Mantenimiento"
+    val esSupervisor = usuarioRol.equals("Supervisor", ignoreCase = true)
     val actuadoresMap by viewModel.actuadoresMap.collectAsState()
     val estadoActual = actuadoresMap[cuartelName] ?: ActuadorState(cuartelName)
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {
-                    Text(
-                        text = "Actuadores - $cuartelName",
-                        fontWeight = FontWeight.Bold,
-                        color = AgroGreenPrimary
-                    )
-                },
+                title = { Text("Actuadores - $cuartelName", fontWeight = FontWeight.Bold, color = AgroGreenPrimary) },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
                         Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "Volver", tint = AgroGreenPrimary)
@@ -61,7 +55,7 @@ fun ActuadoresScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
-                text = if (esTecnico) "Supervisión de Actuadores" else "Control de Riego y Mitigación",
+                text = if (esSupervisor) "Control de Riego y Mitigación (MySQL)" else "Estado Operativo de Actuadores",
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, color = AgroGreenPrimary)
             )
 
@@ -69,7 +63,7 @@ fun ActuadoresScreen(
                 title = "Bomba Principal de Agua",
                 subtitle = if (estadoActual.bombaEncendida) "Estado: Encendida (Bombeando)" else "Estado: Apagada",
                 isActive = estadoActual.bombaEncendida,
-                esTecnico = esTecnico,
+                puedeControlar = esSupervisor,
                 onCheckedChange = { viewModel.actualizarBomba(cuartelName) }
             )
 
@@ -77,7 +71,7 @@ fun ActuadoresScreen(
                 title = "Válvula Solenoide de Riego",
                 subtitle = if (estadoActual.valvulaAbierta) "Estado: Abierta (Flujo activo)" else "Estado: Cerrada",
                 isActive = estadoActual.valvulaAbierta,
-                esTecnico = esTecnico,
+                puedeControlar = esSupervisor,
                 onCheckedChange = { viewModel.actualizarValvula(cuartelName) }
             )
 
@@ -85,7 +79,7 @@ fun ActuadoresScreen(
                 title = "Sistema Anti-Heladas (Asistido)",
                 subtitle = if (estadoActual.antiHeladasActivo) "Estado: Activado (Protección activa)" else "Estado: Inactivo",
                 isActive = estadoActual.antiHeladasActivo,
-                esTecnico = esTecnico,
+                puedeControlar = esSupervisor,
                 onCheckedChange = { viewModel.actualizarAntiHeladas(cuartelName) }
             )
         }
@@ -97,7 +91,7 @@ fun ActuadorCard(
     title: String,
     subtitle: String,
     isActive: Boolean,
-    esTecnico: Boolean,
+    puedeControlar: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
     Card(
@@ -107,9 +101,7 @@ fun ActuadorCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -119,20 +111,7 @@ fun ActuadorCard(
                 Text(text = subtitle, fontSize = 13.sp, color = if (isActive) AgroGreenPrimary else AgroTextMuted)
             }
 
-            if (esTecnico) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = Color(0xFFEDF4EE)
-                ) {
-                    Text(
-                        text = "Buen Estado",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AgroGreenPrimary,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                    )
-                }
-            } else {
+            if (puedeControlar) {
                 Switch(
                     checked = isActive,
                     onCheckedChange = onCheckedChange,
@@ -141,6 +120,16 @@ fun ActuadorCard(
                         checkedTrackColor = AgroGreenPrimary
                     )
                 )
+            } else {
+                Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFEDF4EE)) {
+                    Text(
+                        text = if (isActive) "Activo" else "En espera",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AgroGreenPrimary,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
             }
         }
     }
